@@ -33,6 +33,7 @@ SW_SHOW = 5
 VK_CONTROL = 0x11
 VK_A = 0x41
 VK_V = 0x56
+VK_DELETE = 0x2E
 KEYEVENTF_KEYUP = 0x0002
 
 
@@ -265,6 +266,21 @@ def press_ctrl_v():
     user32.keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYUP, 0)
 
 
+def clear_input():
+    """清空聊天输入框。
+
+    读不到输入框内容，所以是无条件清。input 里残留的草稿或上一个
+    文件会被一起发出去，发文件这个场景下清掉比留着安全。
+    """
+    user32.keybd_event(VK_CONTROL, 0, 0, 0)
+    time.sleep(0.03)
+    _tap(VK_A)
+    user32.keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYUP, 0)
+    time.sleep(0.08)
+    _tap(VK_DELETE)
+    time.sleep(0.20)
+
+
 def screenshot(path):
     """截图。任何失败都只记录，不抛出，避免把 JSON 输出变成 traceback。"""
     try:
@@ -387,7 +403,13 @@ def main(argv):
         print(json.dumps(result, ensure_ascii=False, indent=1))
         return 0
 
-    # 5. 发键前最后确认一次前台, 防焦点漂移打偏
+    # 5. 清掉输入框残留, 不然会和文件一起发出去
+    keep_input = "--keep-input" in args
+    if not keep_input:
+        clear_input()
+    result["input_cleared"] = not keep_input
+
+    # 6. 发键前最后确认一次前台, 防焦点漂移打偏
     if foreground() != hwnd:
         result["step"] = "pre_key_check"
         result["error"] = "发键前微信丢了前台, 已中止(没按任何键)。文件还在剪贴板"
@@ -397,7 +419,7 @@ def main(argv):
     press_ctrl_v()
     time.sleep(0.35)
 
-    # 6. 粘贴后前台还应该是微信
+    # 7. 粘贴后前台还应该是微信
     still = foreground() == hwnd
     result["pasted"] = True
     result["step"] = "pasted"
