@@ -2,7 +2,7 @@
 
 把 AI 做好的产物直接推进微信输入框，省掉「打开资源管理器找文件、再拖进微信」这一步。
 
-一个 [DeepSeek Harness](https://github.com/deepseek-ai) skill，也能脱离 DSH 单独当命令行小工具用。
+一个 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) skill，也能脱离 DSH 单独当命令行小工具用。
 
 ## 它解决什么问题
 
@@ -134,7 +134,7 @@ python wxp.py --status
 | 项 | 值 |
 | --- | --- |
 | 系统 | Windows 10/11 |
-| 微信 | 4.0（进程 `weixin.exe`，主窗口类名 `Qt51514QWindowIcon`），3.9 的 `WeChatMainWndForPC` 也兼容 |
+| 微信 | 4.0（进程 `weixin.exe`，主窗口类名 `Qt51514QWindowIcon`），实测通过。3.9 的 `WeChatMainWndForPC` 类名代码里也认，但没在真机上验证过 |
 | Python | 3.9+，截图功能需要 Pillow |
 
 ## 欢迎
