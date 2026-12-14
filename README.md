@@ -66,21 +66,23 @@ python wxp.py "D:/某个产物.png"
 ## 用法
 
 ```bash
-# 写剪贴板 + 切微信 + 粘贴
-python wxp.py <文件1> [<文件2> ...]
+# 写剪贴板 + 切微信 + 粘贴（--send 是必填的硬门槛）
+python wxp.py <文件1> [<文件2> ...] --send
 
 # 只写剪贴板，不碰微信
 python wxp.py <文件> --clip-only
 
 # 写剪贴板 + 把微信拉到前台，但不按 Ctrl+V
-python wxp.py <文件> --no-paste
+python wxp.py <文件> --send --no-paste
 
 # 粘贴后截全屏，用来核对会话
-python wxp.py <文件> --shot shot.png
+python wxp.py <文件> --send --shot shot.png
 
 # 只看微信窗口状态，不动任何东西
 python wxp.py --status
 ```
+
+`--send` 不是摆设：不加它，脚本直接退出并返回 `step: confirm`。这个 skill 会抢窗口焦点、覆盖剪贴板，误触发的代价比多打一个参数大得多。
 
 成功时返回 JSON：
 

@@ -100,6 +100,20 @@ class CliContract(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertNotIn("Traceback", err)
 
+    def test_refuses_to_touch_wechat_without_send_flag(self):
+        """没有 --send 时必须拒绝, 不能碰微信。"""
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, "payload.txt")
+            with open(f, "w", encoding="utf-8") as fh:
+                fh.write("x")
+            code, _, data, _ = run_cli(f)
+        self.assertEqual(code, 2)
+        self.assertIsNotNone(data)
+        self.assertEqual(data["step"], "confirm")
+        self.assertFalse(data["ok"])
+        self.assertIn("--send", data["error"])
+        self.assertIn("--send", data["usage"])
+
 
 class Internals(unittest.TestCase):
     """直接调函数，验那些命令行不方便构造的分支。"""

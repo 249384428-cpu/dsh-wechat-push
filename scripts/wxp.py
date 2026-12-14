@@ -352,6 +352,16 @@ def main(argv):
         return 2
     result["files"] = resolved
 
+    # 硬门槛: 任何会动微信的操作都必须显式加 --send
+    # 只靠文档约束不住调用方, 这里让它物理上跑不起来
+    if not clip_only and "--send" not in args:
+        result["step"] = "confirm"
+        result["error"] = ("这个操作会抢占微信窗口、改剪贴板并往里粘贴。必须显式加 --send 才执行。"
+                           "只有用户明确说过要发到微信时才加, 不要自己判断。")
+        result["usage"] = "python wxp.py <文件> --send [--shot 路径]"
+        print(json.dumps(result, ensure_ascii=False, indent=1))
+        return 2
+
     big = [p for p in resolved if os.path.getsize(p) > 100 * 1024 * 1024]
     if big:
         result["warnings"].append(

@@ -23,8 +23,10 @@ description: 仅当用户明确要求把某个文件发到微信时使用。把�
 ## 最简调用（用户要求发送时走这条）
 
 ```powershell
-python -X utf8 "<本 skill 目录>\scripts\wxp.py" "<文件>"
+python -X utf8 "<本 skill 目录>\scripts\wxp.py" "<文件>" --send
 ```
+
+`--send` 是硬门槛。脚本不带它就拒绝执行，退出码 2，返回 `step: confirm`。这是故意的：光靠文档约束不住误触发，只能在代码里拦住。
 
 一次工具调用打完。看到 `ok: true` 和 `step: pasted`，就回一句话，比如「贴在你现在打开的会话里了，按回车发」。
 
@@ -86,7 +88,7 @@ python -X utf8 '<本 skill 目录>\scripts\wxp.py' '<文件1>' ['<文件2>' ...]
 
 | 参数 | 用途 |
 |---|---|
-| 无 | 写剪贴板 + 切微信 + 粘贴 |
+| `--send` | **必填**。不加就拒绝执行，除非用 `--clip-only` 或 `--status` |
 | `--clip-only` | 只写剪贴板，不碰微信。用户想自己选中文件去粘贴时用 |
 | `--no-paste` | 写剪贴板 + 把微信拉到前台，但不按 Ctrl+V |
 | `--keep-input` | 粘贴前不清空输入框。默认会清，防止残留跟着文件一起发 |
