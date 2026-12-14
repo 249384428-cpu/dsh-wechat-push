@@ -1,0 +1,33 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # 这个脚本只能在 Windows 上真正运行, Linux 上只做语法检查
+      - name: Byte-compile
+        run: python -m py_compile scripts/wxp.py
+
+      - name: Markdown link sanity
+        run: |
+          python - <<'EOF'
+          import re, pathlib
+          text = pathlib.Path("README.md").read_text(encoding="utf-8")
+          bad = [m for m in re.findall(r"\]\((?!https?://|#)([^)]+)\)", text)
+                 if not pathlib.Path(m).exists()]
+          print("missing local links:", bad)
+          raise SystemExit(1 if bad else 0)
+          EOF
