@@ -38,7 +38,18 @@ Ctrl+V
 ### 作为 DSH skill
 
 ```bash
-git clone git@github.com:249384428-cpu/dsh-wechat-push.git
+git clone https://github.com/249384428-cpu/dsh-wechat-push.git
+```
+
+把它放进 DSH 的 skills 目录，目录名用 `wechat-push`：
+
+```powershell
+# Windows
+Copy-Item -Recurse dsh-wechat-push "$env:DSH_HOME\skills\wechat-push"
+```
+
+```bash
+# macOS / Linux
 cp -r dsh-wechat-push ~/dsh-home/skills/wechat-push
 ```
 
