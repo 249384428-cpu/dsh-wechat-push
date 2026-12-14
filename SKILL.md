@@ -10,8 +10,7 @@ description: 把做好的产物（图片、文档、表格、PDF 等）按需直
 ## 一次调用
 
 ```powershell
-& 'C:\Users\24938\.workbuddy\binaries\python\envs\default\Scripts\python.exe' -X utf8 `
-  '<本 skill 目录>\scripts\wxp.py' '<文件1>' ['<文件2>' ...] --shot '<截图路径>'
+python -X utf8 '<本 skill 目录>\scripts\wxp.py' '<文件1>' ['<文件2>' ...] --shot '<截图路径>'
 ```
 
 返回 JSON，看这几个字段：
@@ -31,6 +30,12 @@ description: 把做好的产物（图片、文档、表格、PDF 等）按需直
 **2. 贴的是「当前打开的会话」。**微信 4.0 主窗口是 Qt 自绘的（类名 `Qt51514QWindowIcon`），UIA 树基本是空的，拿不到会话名。所以没法安全地自动搜人，搜错一个同名人就直接发出去了。执行前让用户先点开目标聊天。
 
 **3. 发键前必须重新验前台。**Windows 键盘事件发给**当前前台窗口**，不发给「你以为的窗口」。微信一旦失焦，`Ctrl+V` 就粘进别的程序。脚本在按键前回读 `GetForegroundWindow()`，不一致就直接停手，不按任何键。
+
+## 草稿是按会话独立的
+
+微信每个会话有自己的输入框草稿。把文件贴在 A 会话，切到 B 之后，A 的输入框里还压着那个文件，不会跟着走。
+
+清空的时候要先切回原会话再按 `Ctrl+A` 加 `Delete`，否则清的是当前会话。换人发送时最容易踩：以为切个会话就没事了，结果原来那个群里还留着一个待发的文件。
 
 ## 执行前检查
 
@@ -57,22 +62,27 @@ description: 把做好的产物（图片、文档、表格、PDF 等）按需直
 | 粘贴后输入框没东西 | 微信焦点在搜索框而不是输入框 | 让用户点一下输入框再试 |
 | 文件超过约 100MB | 微信自身限制 | 先压缩 |
 
-## 本机环境
+## 运行环境
 
-| 项 | 值 |
+需要 Python 3.9+。`--shot` 截图功能要用 Pillow，其余功能只依赖标准库。
+
+命令里的 `python` 指当前会话可用的解释器：DSH 里可以用 `load_workspace_dependencies` 拿到的路径，或者在 PATH 上直接调用。
+
+微信版本靠进程名加窗口类名识别，脚本同时兼容：
+
+| 版本 | 主窗口 |
 |---|---|
-| Python（已装 Pillow） | `C:\Users\24938\.workbuddy\binaries\python\envs\default\Scripts\python.exe` |
-| 微信 4.0 | `D:\Weixin\Weixin.exe`，主窗口类名 `Qt51514QWindowIcon`，标题「微信」 |
-| 微信 3.9（如果换回去） | 主窗口类名 `WeChatMainWndForPC`，脚本已兼容 |
+| 4.0 | 进程 `weixin.exe`，类名 `Qt51514QWindowIcon`，标题「微信」 |
+| 3.9 | 类名 `WeChatMainWndForPC` |
 
 ## 已验证范围
 
 2026-12-14 实测通过：
 
 - **PNG**：识别成图片消息，缩略图显示在输入框，不是文件卡片。
-- **docx**：识别成文件卡片，带 Word 图标、文件名和大小（36.9K），发送按钮点亮。
-
-xlsx、pdf 没逐个试。它们和 docx 走同一条 `CF_HDROP` 路径，表现应该一致，第一次发时看一眼截图再让用户回车。
+- **docx**：文件卡片，Word 图标，36.9K。
+- **xlsx**：文件卡片，Excel 图标，5.2K。
+- **pdf**：文件卡片，PDF 图标，109.9K。
 
 ## 收尾
 
