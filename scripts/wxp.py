@@ -266,18 +266,24 @@ def press_ctrl_v():
 
 
 def screenshot(path):
-    from PIL import ImageGrab
-    im = ImageGrab.grab(all_screens=True)
-    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    im.save(path)
-    return {"shot": path, "size": list(im.size)}
+    """截图。任何失败都只记录，不抛出，避免把 JSON 输出变成 traceback。"""
+    try:
+        from PIL import ImageGrab
+    except ImportError:
+        return {"shot": None, "shot_error": "没装 Pillow，--shot 不可用"}
+    try:
+        im = ImageGrab.grab(all_screens=True)
+        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        im.save(path)
+        return {"shot": path, "size": list(im.size)}
+    except Exception as e:
+        return {"shot": None, "shot_error": "%s: %s" % (type(e).__name__, e)}
 
 
 # ---------------------------------------------------------------- CLI
 
 def main(argv):
     args = argv[1:]
-    as_json = "--json" in args
     clip_only = "--clip-only" in args
     no_paste = "--no-paste" in args
     shot = None
@@ -298,20 +304,44 @@ def main(argv):
         return 2
 
     result = {"ok": False, "files": [], "clipboard": [], "hwnd": None,
-              "activated": False, "pasted": False, "step": "start", "error": None}
+              "activated": False, "pasted": False, "step": "start",
+              "error": None, "warnings": []}
 
-    # 1. 校验文件
-    resolved, missing = [], []
+    # 1. 校验文件: 分别报"不存在"、"不是文件"、"是空文件"
+    resolved, missing, not_files, empty = [], [], [], []
     for p in paths:
         ap = os.path.abspath(p)
-        (resolved if os.path.isfile(ap) else missing).append(ap)
-    if missing:
+        if os.path.isfile(ap):
+            if os.path.getsize(ap) == 0:
+                empty.append(ap)
+            else:
+                resolved.append(ap)
+        elif os.path.exists(ap):
+            not_files.append(ap)
+        else:
+            missing.append(ap)
+
+    if missing or not_files or empty:
         result["step"] = "validate"
-        result["error"] = "文件不存在"
-        result["missing"] = missing
+        reasons = []
+        if missing:
+            reasons.append("文件不存在")
+            result["missing"] = missing
+        if not_files:
+            reasons.append("不是文件(目录或链接)")
+            result["not_files"] = not_files
+        if empty:
+            reasons.append("文件是空的, 微信不会收 0 字节的文件")
+            result["empty"] = empty
+        result["error"] = "; ".join(reasons)
         print(json.dumps(result, ensure_ascii=False, indent=1))
         return 2
     result["files"] = resolved
+
+    big = [p for p in resolved if os.path.getsize(p) > 100 * 1024 * 1024]
+    if big:
+        result["warnings"].append(
+            "超过 100MB, 微信可能拒收: " + ", ".join(os.path.basename(p) for p in big))
 
     # 2. 先确认微信在, 免得白改剪贴板
     if not clip_only:
@@ -322,6 +352,9 @@ def main(argv):
             print(json.dumps(result, ensure_ascii=False, indent=1))
             return 1
         result["hwnd"] = wins[0]["hwnd"]
+        if len(wins) > 1:
+            result["warnings"].append(
+                "检测到 %d 个微信窗口, 用的是 hwnd=%d" % (len(wins), wins[0]["hwnd"]))
 
     # 3. 写剪贴板
     try:
@@ -372,6 +405,8 @@ def main(argv):
     result["step"] = "pasted"
     result["foreground_ok"] = still
     result["ok"] = True
+    if not still:
+        result["warnings"].append("粘贴后微信丢了前台, 文件可能没贴进输入框, 看一眼截图再发")
     if shot:
         result.update(screenshot(shot))
     print(json.dumps(result, ensure_ascii=False, indent=1))
