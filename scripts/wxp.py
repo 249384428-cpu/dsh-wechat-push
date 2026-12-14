@@ -305,34 +305,32 @@ def main(argv):
 
     result = {"ok": False, "files": [], "clipboard": [], "hwnd": None,
               "activated": False, "pasted": False, "step": "start",
-              "error": None, "warnings": []}
+              "error": None, "warnings": [],
+              "missing": [], "not_files": [], "empty": []}
 
     # 1. 校验文件: 分别报"不存在"、"不是文件"、"是空文件"
-    resolved, missing, not_files, empty = [], [], [], []
+    resolved = []
     for p in paths:
         ap = os.path.abspath(p)
         if os.path.isfile(ap):
             if os.path.getsize(ap) == 0:
-                empty.append(ap)
+                result["empty"].append(ap)
             else:
                 resolved.append(ap)
         elif os.path.exists(ap):
-            not_files.append(ap)
+            result["not_files"].append(ap)
         else:
-            missing.append(ap)
+            result["missing"].append(ap)
 
-    if missing or not_files or empty:
+    if result["missing"] or result["not_files"] or result["empty"]:
         result["step"] = "validate"
         reasons = []
-        if missing:
+        if result["missing"]:
             reasons.append("文件不存在")
-            result["missing"] = missing
-        if not_files:
+        if result["not_files"]:
             reasons.append("不是文件(目录或链接)")
-            result["not_files"] = not_files
-        if empty:
+        if result["empty"]:
             reasons.append("文件是空的, 微信不会收 0 字节的文件")
-            result["empty"] = empty
         result["error"] = "; ".join(reasons)
         print(json.dumps(result, ensure_ascii=False, indent=1))
         return 2

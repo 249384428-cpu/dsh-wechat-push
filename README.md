@@ -141,6 +141,14 @@ python wxp.py --status
 
 如果你在微信 3.9 或其他版本上跑通了，或者找到更稳的激活方式，欢迎提 issue 或 PR。
 
+## 测试
+
+```bash
+python -X utf8 tests/test_edge_cases.py
+```
+
+覆盖参数校验、错误分类和 JSON 契约，不需要登录微信。真实的推送行为（剪贴板、前台校验、微信接收）没法在无头环境里自动测，只能人工跑。
+
 ## License
 
 MIT
