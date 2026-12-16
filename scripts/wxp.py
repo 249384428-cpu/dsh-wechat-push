@@ -34,6 +34,7 @@ VK_CONTROL = 0x11
 VK_A = 0x41
 VK_V = 0x56
 VK_DELETE = 0x2E
+VK_MENU = 0x12
 KEYEVENTF_KEYUP = 0x0002
 
 
@@ -164,35 +165,72 @@ def find_wechat_main():
     return cands
 
 
-def activate(hwnd):
-    """把微信拉到前台, 返回是否真的到了前台。
+def window_ready(hwnd):
+    """前台是它, 而且没被最小化。粘贴能不能落地, 这两个都要成立。"""
+    return foreground() == hwnd and not _is_minimized(hwnd)
 
-    Windows 只允许前台进程抢焦点, 后台进程 SetForegroundWindow 会被静默忽略。
-    所以这里必须回读 GetForegroundWindow 确认, 不能信返回值。
+
+def _nudge_foreground():
+    """轻敲一次 Alt, 解除 Windows 对后台进程抢焦点的限制。
+
+    系统只对"刚有用户输入"的进程放行 SetForegroundWindow, 后台进程调用会被
+    静默忽略。空敲一次 Alt 能让系统认为有输入, 且不会触发菜单。
     """
-    if foreground() == hwnd:
-        return True
-    user32.ShowWindow(hwnd, SW_RESTORE if _is_minimized(hwnd) else SW_SHOW)
-    time.sleep(0.15)
-    user32.BringWindowToTop(hwnd)
-    user32.SetForegroundWindow(hwnd)
-    time.sleep(0.30)
-    if foreground() == hwnd:
+    user32.keybd_event(VK_MENU, 0, 0, 0)
+    time.sleep(0.02)
+    user32.keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0)
+    time.sleep(0.06)
+
+
+def activate(hwnd, attempts=3):
+    """把微信拉到前台, 返回是否真的到了前台且没最小化。
+
+    后台进程的 SetForegroundWindow 会被系统忽略, 所以每一步都要回读状态,
+    不能信返回值。三种手段依次上, 每次退避, 全失败才认输。
+    """
+    if window_ready(hwnd):
         return True
 
-    # 挂到当前前台线程的输入队列上再抢一次
-    fg = foreground()
-    fg_tid = user32.GetWindowThreadProcessId(fg, None) if fg else 0
-    me_tid = kernel32.GetCurrentThreadId()
-    if fg_tid and fg_tid != me_tid:
-        user32.AttachThreadInput(me_tid, fg_tid, True)
-        try:
-            user32.BringWindowToTop(hwnd)
+    for i in range(attempts):
+        user32.ShowWindow(hwnd, SW_RESTORE if _is_minimized(hwnd) else SW_SHOW)
+        time.sleep(0.15)
+        user32.BringWindowToTop(hwnd)
+        _nudge_foreground()
+        user32.SetForegroundWindow(hwnd)
+        time.sleep(0.25)
+        if window_ready(hwnd):
+            return True
+
+        # 手段二: 挂到当前前台线程的输入队列上再抢
+        fg = foreground()
+        fg_tid = user32.GetWindowThreadProcessId(fg, None) if fg else 0
+        me_tid = kernel32.GetCurrentThreadId()
+        if fg_tid and fg_tid != me_tid:
+            user32.AttachThreadInput(me_tid, fg_tid, True)
+            try:
+                user32.BringWindowToTop(hwnd)
+                _nudge_foreground()
+                user32.SetForegroundWindow(hwnd)
+            finally:
+                user32.AttachThreadInput(me_tid, fg_tid, False)
+            time.sleep(0.25)
+            if window_ready(hwnd):
+                return True
+
+        # 手段三: 最小化再恢复, 强制走一次窗口激活
+        if i == attempts - 1:
+            user32.ShowWindow(hwnd, 6)   # SW_MINIMIZE
+            time.sleep(0.20)
+            user32.ShowWindow(hwnd, SW_RESTORE)
+            time.sleep(0.25)
+            _nudge_foreground()
             user32.SetForegroundWindow(hwnd)
-        finally:
-            user32.AttachThreadInput(me_tid, fg_tid, False)
-        time.sleep(0.30)
-    return foreground() == hwnd
+            time.sleep(0.30)
+            if window_ready(hwnd):
+                return True
+
+        time.sleep(0.30 * (i + 1))
+    return False
 
 
 # ---------------------------------------------------------------- 剪贴板
@@ -414,33 +452,46 @@ def main(argv):
         return 0
 
     # 5. 清掉输入框残留, 不然会和文件一起发出去
+    #    清空前先确认窗口能用, 否则 Ctrl+A 会打到别的程序里
+    if not window_ready(hwnd):
+        result["step"] = "pre_clear_check"
+        result["error"] = "清空输入框前微信不在前台或已最小化, 已中止(没按任何键)。文件还在剪贴板"
+        print(json.dumps(result, ensure_ascii=False, indent=1))
+        return 1
+
     keep_input = "--keep-input" in args
     if not keep_input:
         clear_input()
     result["input_cleared"] = not keep_input
 
-    # 6. 发键前最后确认一次前台, 防焦点漂移打偏
-    if foreground() != hwnd:
+    # 6. 发键前再确认一次, 防焦点漂移打偏
+    if not window_ready(hwnd):
         result["step"] = "pre_key_check"
-        result["error"] = "发键前微信丢了前台, 已中止(没按任何键)。文件还在剪贴板"
+        result["error"] = "发键前微信丢了前台或已最小化, 已中止(没按 Ctrl+V)。文件还在剪贴板"
         print(json.dumps(result, ensure_ascii=False, indent=1))
         return 1
 
     press_ctrl_v()
     time.sleep(0.35)
 
-    # 7. 粘贴后前台还应该是微信
-    still = foreground() == hwnd
-    result["pasted"] = True
-    result["step"] = "pasted"
+    # 7. 粘贴后必须还能确认窗口可用, 否则就是假成功
+    still = window_ready(hwnd)
     result["foreground_ok"] = still
-    result["ok"] = True
-    if not still:
-        result["warnings"].append("粘贴后微信丢了前台, 文件可能没贴进输入框, 看一眼截图再发")
+    result["pasted"] = True
+    if still:
+        result["step"] = "pasted"
+        result["ok"] = True
+    else:
+        # 按键发出去了但窗口已经不是它, 东西大概率没进输入框
+        result["step"] = "pasted_unverified"
+        result["ok"] = False
+        result["pasted"] = False
+        result["error"] = ("粘贴后微信不在前台或已最小化, 文件大概率没贴上。"
+                          "文件还在剪贴板, 手动点一下微信输入框再 Ctrl+V")
     if shot:
         result.update(screenshot(shot))
     print(json.dumps(result, ensure_ascii=False, indent=1))
-    return 0
+    return 0 if still else 1
 
 
 if __name__ == "__main__":

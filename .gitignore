@@ -2,6 +2,7 @@
 samples/
 tools/
 docs/demo.png
+previews/
 
 # Python
 __pycache__/

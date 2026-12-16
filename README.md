@@ -151,6 +151,16 @@ python -X utf8 tests/test_edge_cases.py
 
 覆盖参数校验、错误分类和 JSON 契约，不需要登录微信。真实的推送行为（剪贴板、前台校验、微信接收）没法在无头环境里自动测，只能人工跑。
 
+## 维护
+
+改完 `SKILL.md` 或 `scripts/wxp.py` 之后同步到本地安装目录，并校验两边 md5 一致：
+
+```bash
+python -X utf8 scripts/sync.py
+```
+
+不同步的话，已安装的那份还是旧的。2026-12-16 出过一次：脚本加了 `--send` 门槛，安装目录的 `SKILL.md` 没跟着更新，别的会话按旧文档跑，每次都被拒。
+
 ## License
 
 MIT

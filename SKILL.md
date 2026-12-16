@@ -106,6 +106,20 @@ python -X utf8 '<本 skill 目录>\scripts\wxp.py' '<文件1>' ['<文件2>' ...]
 | 返回 `step: validate` | 文件不存在、传了目录、或者是 0 字节的空文件 | 看 `error` 和 `missing` / `not_files` / `empty` 三个字段 |
 | `shot_error` 非空 | 没装 Pillow，或截图路径不可写 | 不影响推送，下次给个能写的路径 |
 | `foreground_ok: false` | 粘贴后微信丢了前台，文件可能没贴进去 | 看截图确认，没进去就重来一次 |
+| `step: pasted_unverified` | 按键发出去了，但粘贴后微信不在前台或已最小化，文件大概率没贴上 | 文件还在剪贴板，手动点一下微信输入框再 Ctrl+V |
+| `step: activate` | 三次尝试（含 Alt 轻敲、线程挂载、最小化再恢复）都没把微信拉到前台 | 手动点一下微信，再跑一次 |
+
+## 维护：改完必须同步
+
+改完 `SKILL.md` 或 `scripts/wxp.py` 之后，跑一次：
+
+```powershell
+python -X utf8 scripts/sync.py
+```
+
+它把两份文件复制到全局安装目录 `D:\deepseek-harness\dsh-home\skills\wechat-push\`，并校验两边 md5。不同步的话，其他会话读到的还是旧文档。
+
+2026-12-16 的事故就是这么来的：脚本加了 `--send` 门槛，全局那份 `SKILL.md` 没跟着更新，别的会话照着旧命令跑，每次都被拒，要试错一轮才猜到要加参数。
 
 ## 运行环境
 
