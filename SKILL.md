@@ -117,7 +117,7 @@ python -X utf8 '<本 skill 目录>\scripts\wxp.py' '<文件1>' ['<文件2>' ...]
 python -X utf8 scripts/sync.py
 ```
 
-它把两份文件复制到全局安装目录 `D:\deepseek-harness\dsh-home\skills\wechat-push\`，并校验两边 md5。不同步的话，其他会话读到的还是旧文档。
+它把两份文件复制到 `$DSH_HOME\skills\wechat-push\`，并校验两边 md5。不同步的话，其他会话读到的还是旧文档。没有 `DSH_HOME` 时显式给目录：`python -X utf8 scripts/sync.py <目录>`。
 
 2026-12-16 的事故就是这么来的：脚本加了 `--send` 门槛，全局那份 `SKILL.md` 没跟着更新，别的会话照着旧命令跑，每次都被拒，要试错一轮才猜到要加参数。
 

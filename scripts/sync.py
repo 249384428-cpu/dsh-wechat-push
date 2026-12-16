@@ -7,7 +7,8 @@
 的命令跑，每次都被拒，要试错一轮才知道要加参数。
 
 跑法:
-    python -X utf8 scripts/sync.py
+    python -X utf8 scripts/sync.py              # 用 DSH_HOME 自动定位
+    python -X utf8 scripts/sync.py <目标目录>    # 手动指定
 """
 
 import hashlib
@@ -17,10 +18,19 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.dirname(HERE)
-DST = r"D:\deepseek-harness\dsh-home\skills\wechat-push"
 
 # 全局目录只需要这两份：契约和可执行代码
 FILES = ["SKILL.md", os.path.join("scripts", "wxp.py")]
+
+
+def resolve_dst():
+    """优先命令行参数, 其次 DSH_HOME。不在代码里写死本机路径。"""
+    if len(sys.argv) > 1:
+        return os.path.abspath(sys.argv[1])
+    home = os.environ.get("DSH_HOME")
+    if home:
+        return os.path.join(home, "skills", "wechat-push")
+    return None
 
 
 def md5(path):
@@ -32,14 +42,19 @@ def md5(path):
 
 
 def main():
-    if not os.path.isdir(DST):
-        print("目标目录不存在: " + DST)
+    dst_root = resolve_dst()
+    if not dst_root:
+        print("找不到目标目录。设 DSH_HOME 环境变量, 或直接指定:")
+        print("  python scripts/sync.py <skill 安装目录>")
+        return 2
+    if not os.path.isdir(dst_root):
+        print("目标目录不存在: " + dst_root)
         return 1
 
     bad = []
     for rel in FILES:
         src = os.path.join(SRC, rel)
-        dst = os.path.join(DST, rel)
+        dst = os.path.join(dst_root, rel)
         if not os.path.isfile(src):
             print("源文件缺失: " + src)
             return 1
